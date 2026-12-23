@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -71,17 +70,374 @@ const io = new Server(server, {
   pingInterval: 25000
 });
 
-io.on("connection", socket => {
-  console.log("Socket connected:", socket.id);
+// In-memory matching queue.
+// This MVP is designed for one backend instance.
+
+const waitingQueue = [];
+const queuedUsers = new Set();
+const activeMatches = new Map();
+
+const MESSAGE_MAX_LENGTH = 2000;
+const MESSAGE_WINDOW_MS = 5000;
+const MESSAGE_MAX_COUNT = 8;
+
+function removeFromQueue(socket) {
+  const index = waitingQueue.findIndex(
+    item => item.id === socket.id
+  );
+
+  if (index !== -1) {
+    waitingQueue.splice(index, 1);
+  }
+
+  if (socket.data.userId) {
+    queuedUsers.delete(socket.data.userId);
+  }
+}
+
+function getPartner(socket) {
+  const partnerId = activeMatches.get(socket.id);
+
+  if (!partnerId) return null;
+
+  return io.sockets.sockets.get(partnerId) || null;
+}
+
+function endMatch(socket, reason = "ended") {
+  const partnerId = activeMatches.get(socket.id);
+
+  if (!partnerId) return;
+
+  const partner = io.sockets.sockets.get(partnerId);
+
+  activeMatches.delete(socket.id);
+  activeMatches.delete(partnerId);
+
+  if (partner) {
+    partner.emit("chat:ended", {
+      success: true,
+      reason
+    });
+  }
+
+  socket.emit("chat:ended", {
+    success: true,
+    reason
+  });
+}
+
+function strangerPublicProfile(user) {
+  return {
+    id: user._id.toString(),
+    username: user.username,
+    bio: user.bio || "",
+    avatar: user.avatar || ""
+  };
+}
+
+function connectStrangers(first, second) {
+  if (
+    !first ||
+    !second ||
+    !first.connected ||
+    !second.connected
+  ) {
+    return false;
+  }
+
+  if (
+    first.data.userId === second.data.userId ||
+    activeMatches.has(first.id) ||
+    activeMatches.has(second.id)
+  ) {
+    return false;
+  }
+
+  activeMatches.set(first.id, second.id);
+  activeMatches.set(second.id, first.id);
+
+  first.emit("match:found", {
+    success: true,
+    stranger: strangerPublicProfile(second.data.user)
+  });
+
+  second.emit("match:found", {
+    success: true,
+    stranger: strangerPublicProfile(first.data.user)
+  });
+
+  console.log(
+    "Strangers matched:",
+    first.data.user.username,
+    "<->",
+    second.data.user.username
+  );
+
+  return true;
+}
+
+function addToMatchingQueue(socket) {
+  if (!socket.connected) return;
+
+  if (activeMatches.has(socket.id)) {
+    return socket.emit("match:error", {
+      success: false,
+      message: "You are already chatting with someone."
+    });
+  }
+
+  if (queuedUsers.has(socket.data.userId)) {
+    return socket.emit("match:waiting", {
+      success: true,
+      message: "You are already waiting for a stranger."
+    });
+  }
+
+  removeFromQueue(socket);
+
+  socket.data.isSearching = true;
+  queuedUsers.add(socket.data.userId);
+
+  socket.emit("match:searching", {
+    success: true,
+    message: "Finding someone for you..."
+  });
+
+  while (waitingQueue.length > 0) {
+    const candidate = waitingQueue.shift();
+
+    if (!candidate || !candidate.connected) {
+      if (candidate?.data?.userId) {
+        queuedUsers.delete(candidate.data.userId);
+      }
+      continue;
+    }
+
+    queuedUsers.delete(candidate.data.userId);
+
+    if (
+      candidate.data.userId === socket.data.userId ||
+      activeMatches.has(candidate.id)
+    ) {
+      continue;
+    }
+
+    candidate.data.isSearching = false;
+    socket.data.isSearching = false;
+
+    if (connectStrangers(socket, candidate)) {
+      return;
+    }
+  }
+
+  waitingQueue.push(socket);
+
+  socket.emit("match:waiting", {
+    success: true,
+    message: "Waiting for another person..."
+  });
+}
+
+// =====================================
+// SOCKET AUTHENTICATION
+// =====================================
+
+io.use(async (socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token;
+
+    if (!token) {
+      return next(new Error("Authentication required."));
+    }
+
+    const decoded = jwt.verify(token, JWT_SECRET);
+
+    const user = await User.findById(decoded.userId);
+
+    if (!user || user.isBanned) {
+      return next(new Error("Account unavailable."));
+    }
+
+    socket.data.userId = user._id.toString();
+    socket.data.user = user;
+    socket.data.isSearching = false;
+    socket.data.messageTimestamps = [];
+
+    next();
+
+  } catch (error) {
+    console.error("Socket authentication failed:", error.message);
+    next(new Error("Invalid or expired token."));
+  }
+});
+
+// =====================================
+// SOCKET CONNECTION
+// =====================================
+
+io.on("connection", async socket => {
+  console.log(
+    "Authenticated socket connected:",
+    socket.data.user.username,
+    socket.id
+  );
+
+  try {
+    await User.findByIdAndUpdate(socket.data.userId, {
+      isOnline: true
+    });
+  } catch (error) {
+    console.error("Online status error:", error.message);
+  }
 
   socket.emit("server:welcome", {
     success: true,
     message: "Welcome to NEXORA",
-    socketId: socket.id
+    username: socket.data.user.username
   });
 
-  socket.on("disconnect", reason => {
-    console.log("Socket disconnected:", socket.id, reason);
+  // FIND A STRANGER
+
+  socket.on("stranger:find", () => {
+    if (activeMatches.has(socket.id)) {
+      return socket.emit("match:error", {
+        success: false,
+        message: "End your current chat before finding another stranger."
+      });
+    }
+
+    addToMatchingQueue(socket);
+  });
+
+  // STOP SEARCHING
+
+  socket.on("stranger:stop", () => {
+    removeFromQueue(socket);
+    socket.data.isSearching = false;
+
+    socket.emit("match:stopped", {
+      success: true,
+      message: "Stranger search stopped."
+    });
+  });
+
+  // NEXT STRANGER
+
+  socket.on("stranger:next", () => {
+    removeFromQueue(socket);
+
+    if (activeMatches.has(socket.id)) {
+      endMatch(socket, "next");
+    }
+
+    socket.data.isSearching = false;
+
+    addToMatchingQueue(socket);
+  });
+
+  // SEND CHAT MESSAGE
+
+  socket.on("chat:message", payload => {
+    const partner = getPartner(socket);
+
+    if (!partner) {
+      return socket.emit("chat:error", {
+        success: false,
+        message: "You are not connected to a stranger."
+      });
+    }
+
+    const message =
+      typeof payload?.message === "string"
+        ? payload.message.trim()
+        : "";
+
+    if (!message || message.length > MESSAGE_MAX_LENGTH) {
+      return socket.emit("chat:error", {
+        success: false,
+        message: `Message must be between 1 and ${MESSAGE_MAX_LENGTH} characters.`
+      });
+    }
+
+    const now = Date.now();
+
+    socket.data.messageTimestamps =
+      socket.data.messageTimestamps.filter(
+        timestamp => now - timestamp < MESSAGE_WINDOW_MS
+      );
+
+    if (
+      socket.data.messageTimestamps.length >=
+      MESSAGE_MAX_COUNT
+    ) {
+      return socket.emit("chat:error", {
+        success: false,
+        message: "You are sending messages too quickly."
+      });
+    }
+
+    socket.data.messageTimestamps.push(now);
+
+    const messageData = {
+      id: `${socket.id}-${now}-${Math.random().toString(36).slice(2, 8)}`,
+      senderId: socket.data.userId,
+      senderUsername: socket.data.user.username,
+      message,
+      timestamp: new Date().toISOString()
+    };
+
+    partner.emit("chat:message", messageData);
+
+    socket.emit("chat:message:sent", messageData);
+  });
+
+  // TYPING INDICATOR
+
+  socket.on("chat:typing", payload => {
+    const partner = getPartner(socket);
+
+    if (!partner) return;
+
+    partner.emit("chat:typing", {
+      isTyping: Boolean(payload?.isTyping)
+    });
+  });
+
+  // DISCONNECT
+
+  socket.on("disconnect", async reason => {
+    console.log(
+      "Socket disconnected:",
+      socket.data.user.username,
+      reason
+    );
+
+    removeFromQueue(socket);
+
+    if (activeMatches.has(socket.id)) {
+      endMatch(socket, "stranger_disconnected");
+    }
+
+    socket.data.isSearching = false;
+
+    try {
+      // Do not mark offline if another socket for this user is connected.
+      const anotherConnection = Array.from(
+        io.sockets.sockets.values()
+      ).some(
+        other =>
+          other.id !== socket.id &&
+          other.data.userId === socket.data.userId
+      );
+
+      if (!anotherConnection) {
+        await User.findByIdAndUpdate(socket.data.userId, {
+          isOnline: false
+        });
+      }
+    } catch (error) {
+      console.error("Offline status error:", error.message);
+    }
   });
 });
 
@@ -154,10 +510,13 @@ const User = mongoose.model("User", userSchema);
 function calculateAge(dateOfBirth) {
   const today = new Date();
 
-  let age = today.getUTCFullYear() - dateOfBirth.getUTCFullYear();
+  let age =
+    today.getUTCFullYear() -
+    dateOfBirth.getUTCFullYear();
 
   const monthDifference =
-    today.getUTCMonth() - dateOfBirth.getUTCMonth();
+    today.getUTCMonth() -
+    dateOfBirth.getUTCMonth();
 
   if (
     monthDifference < 0 ||
@@ -207,12 +566,12 @@ async function authenticateToken(req, res, next) {
     }
 
     const token = authHeader.split(" ")[1];
-
     const decoded = jwt.verify(token, JWT_SECRET);
 
     req.userId = decoded.userId;
 
     next();
+
   } catch (error) {
     return res.status(401).json({
       success: false,
@@ -479,7 +838,6 @@ app.get("/api/auth/me", authenticateToken, async (req, res) => {
 app.patch("/api/auth/me", authenticateToken, async (req, res) => {
   try {
     const { bio, avatar } = req.body;
-
     const updates = {};
 
     if (bio !== undefined) {
@@ -601,6 +959,8 @@ async function shutdown() {
   isShuttingDown = true;
 
   console.log("Shutting down NEXORA...");
+
+  io.close();
 
   server.close(async () => {
     try {
