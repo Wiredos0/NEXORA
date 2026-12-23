@@ -20,8 +20,7 @@ import {
   LogOut,
   CheckCircle2,
   AlertCircle,
-  Loader2,
-  Fingerprint
+  Loader2
 } from "lucide-react";
 
 import { API_BASE_URL } from "./config";
@@ -34,25 +33,29 @@ const features = [
   {
     icon: Globe2,
     title: "Meet Beyond Borders",
-    description: "Discover interesting people from different places, cultures and backgrounds.",
+    description:
+      "Discover interesting people from different places, cultures and backgrounds.",
     color: "purple"
   },
   {
     icon: MessageCircle,
     title: "Conversations That Flow",
-    description: "Enjoy smooth, instant messaging and meaningful conversations.",
+    description:
+      "Enjoy smooth, instant messaging and meaningful conversations.",
     color: "blue"
   },
   {
     icon: Sparkles,
     title: "Find Your Connection",
-    description: "Meet strangers who share your interests and curiosity.",
+    description:
+      "Meet strangers who share your interests and curiosity.",
     color: "pink"
   },
   {
     icon: ShieldCheck,
     title: "Your Safety Matters",
-    description: "Privacy controls, blocking and reporting are part of the experience.",
+    description:
+      "Privacy controls, blocking and reporting are part of the experience.",
     color: "green"
   }
 ];
@@ -72,6 +75,7 @@ function App() {
   const [authMessage, setAuthMessage] = useState(null);
 
   const [currentUser, setCurrentUser] = useState(null);
+
   const [token, setToken] = useState(
     () => localStorage.getItem("nexora_token") || ""
   );
@@ -101,7 +105,6 @@ function App() {
 
       setBackendStatus("online");
       setDatabaseStatus(data.database || "unknown");
-
     } catch (error) {
       console.error("NEXORA Backend Error:", error);
       setBackendStatus("offline");
@@ -121,7 +124,10 @@ function App() {
 
   useEffect(() => {
     const loadProfile = async () => {
-      if (!token) return;
+      if (!token) {
+        setCurrentUser(null);
+        return;
+      }
 
       try {
         const response = await fetch(
@@ -140,7 +146,6 @@ function App() {
         }
 
         setCurrentUser(data.user);
-
       } catch (error) {
         localStorage.removeItem("nexora_token");
         setToken("");
@@ -158,7 +163,7 @@ function App() {
   const handleInputChange = (event) => {
     const { name, value } = event.target;
 
-    setFormData(previous => ({
+    setFormData((previous) => ({
       ...previous,
       [name]: value
     }));
@@ -260,7 +265,6 @@ function App() {
         type: "error",
         text: error.message || "Unable to connect to NEXORA."
       });
-
     } finally {
       setLoading(false);
     }
@@ -281,9 +285,13 @@ function App() {
 
   // =====================================
   // AUTH MODAL
+  // IMPORTANT:
+  // Render this function directly.
+  // Do not use it as <AuthModal />.
+  // This preserves input focus while typing.
   // =====================================
 
-  const AuthModal = () => {
+  const renderAuthModal = () => {
     if (!authMode) return null;
 
     const isRegister = authMode === "register";
@@ -300,6 +308,7 @@ function App() {
         <div className="nex-auth-modal">
 
           <button
+            type="button"
             className="nex-auth-close"
             onClick={closeAuth}
             disabled={loading}
@@ -320,7 +329,9 @@ function App() {
 
           <div className="nex-auth-heading">
             <span className="section-label">
-              {isRegister ? "YOUR JOURNEY BEGINS" : "WELCOME BACK"}
+              {isRegister
+                ? "YOUR JOURNEY BEGINS"
+                : "WELCOME BACK"}
             </span>
 
             <h2>
@@ -370,6 +381,8 @@ function App() {
                     pattern="[A-Za-z0-9_]{3,20}"
                     title="3-20 characters. Letters, numbers and underscores only."
                     autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
                   />
                 </div>
@@ -397,6 +410,8 @@ function App() {
                   onChange={handleInputChange}
                   maxLength={254}
                   autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   required
                 />
               </div>
@@ -451,7 +466,9 @@ function App() {
                   minLength={8}
                   maxLength={72}
                   autoComplete={
-                    isRegister ? "new-password" : "current-password"
+                    isRegister
+                      ? "new-password"
+                      : "current-password"
                   }
                   required
                 />
@@ -459,7 +476,9 @@ function App() {
                 <button
                   type="button"
                   className="nex-password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() =>
+                    setShowPassword((previous) => !previous)
+                  }
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? (
@@ -504,7 +523,9 @@ function App() {
                 </>
               ) : (
                 <>
-                  {isRegister ? "Create My Account" : "Sign In"}
+                  {isRegister
+                    ? "Create My Account"
+                    : "Sign In"}
                   <ArrowRight size={18} />
                 </>
               )}
@@ -585,6 +606,7 @@ function App() {
           box-shadow: 0 30px 100px rgba(0,0,0,.55);
           color: #fff;
           animation: nexModalIn .35s ease;
+          overscroll-behavior: contain;
         }
 
         .nex-auth-close {
@@ -687,6 +709,8 @@ function App() {
           color: #fff;
           font-size: 14px;
           font-family: inherit;
+          -webkit-appearance: none;
+          appearance: none;
         }
 
         .nex-auth-input-wrap input::placeholder {
@@ -819,8 +843,14 @@ function App() {
         }
 
         @keyframes nexModalIn {
-          from { opacity: 0; transform: translateY(18px) scale(.97); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
+          from {
+            opacity: 0;
+            transform: translateY(18px) scale(.97);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
         }
 
         @keyframes nexSpin {
@@ -1014,9 +1044,13 @@ function App() {
             <div className="hero-actions">
               <button
                 className="primary-button"
-                onClick={() => openAuth(currentUser ? "login" : "register")}
+                onClick={() =>
+                  openAuth(currentUser ? "login" : "register")
+                }
               >
-                {currentUser ? "Start Discovering" : "Join NEXORA"}
+                {currentUser
+                  ? "Start Discovering"
+                  : "Join NEXORA"}
                 <ArrowRight size={18} />
               </button>
 
@@ -1027,7 +1061,9 @@ function App() {
 
             <div className="hero-note">
               <ShieldCheck size={16} />
-              <span>18+ community · Respectful connections</span>
+              <span>
+                18+ community · Respectful connections
+              </span>
             </div>
           </div>
 
@@ -1080,7 +1116,9 @@ function App() {
             </div>
 
             <div className="nex-profile-info">
-              <strong>Welcome to NEXORA, {currentUser.username}!</strong>
+              <strong>
+                Welcome to NEXORA, {currentUser.username}!
+              </strong>
 
               <p>{currentUser.email}</p>
             </div>
@@ -1098,7 +1136,8 @@ function App() {
             </span>
 
             <h2>
-              One click. <span className="gradient-text">A new story.</span>
+              One click.{" "}
+              <span className="gradient-text">A new story.</span>
             </h2>
 
             <p>
@@ -1129,7 +1168,9 @@ function App() {
 
             <button
               className="discover-button"
-              onClick={() => openAuth(currentUser ? "login" : "register")}
+              onClick={() =>
+                openAuth(currentUser ? "login" : "register")
+              }
             >
               {currentUser ? "Coming Soon" : "Create Account"}
               <ArrowRight size={17} />
@@ -1148,7 +1189,8 @@ function App() {
             </span>
 
             <h2>
-              More than just <span className="gradient-text">a chat.</span>
+              More than just{" "}
+              <span className="gradient-text">a chat.</span>
             </h2>
 
             <p>Everything begins with a connection.</p>
@@ -1159,7 +1201,10 @@ function App() {
               const Icon = feature.icon;
 
               return (
-                <article className="feature-card" key={feature.title}>
+                <article
+                  className="feature-card"
+                  key={feature.title}
+                >
                   <div className={`feature-icon ${feature.color}`}>
                     <Icon size={23} />
                   </div>
@@ -1199,7 +1244,10 @@ function App() {
             </p>
           </div>
 
-          <ShieldCheck className="safety-decoration" size={90} />
+          <ShieldCheck
+            className="safety-decoration"
+            size={90}
+          />
         </section>
 
         {/* FINAL CTA */}
@@ -1221,9 +1269,13 @@ function App() {
 
           <button
             className="primary-button"
-            onClick={() => openAuth(currentUser ? "login" : "register")}
+            onClick={() =>
+              openAuth(currentUser ? "login" : "register")
+            }
           >
-            {currentUser ? "Explore NEXORA" : "Create Your Account"}
+            {currentUser
+              ? "Explore NEXORA"
+              : "Create Your Account"}
             <ArrowRight size={18} />
           </button>
         </section>
@@ -1249,7 +1301,9 @@ function App() {
               <RefreshCw
                 size={17}
                 className={
-                  backendStatus === "checking" ? "refresh-spin" : ""
+                  backendStatus === "checking"
+                    ? "refresh-spin"
+                    : ""
                 }
               />
             </button>
@@ -1280,7 +1334,9 @@ function App() {
           <div className="backend-status-row">
             <span
               className={`backend-status-dot ${
-                databaseStatus === "connected" ? "online" : "offline"
+                databaseStatus === "connected"
+                  ? "online"
+                  : "offline"
               }`}
             />
 
@@ -1314,7 +1370,7 @@ function App() {
 
       {/* AUTH MODAL */}
 
-      <AuthModal />
+      {renderAuthModal()}
 
     </div>
   );
