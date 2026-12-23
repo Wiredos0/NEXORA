@@ -836,3 +836,154 @@ button, a {
     transition-duration: .01ms !important;
   }
 }
+
+/* =====================================
+   NEXORA BACKEND CONNECTION PANEL
+===================================== */
+
+.backend-panel {
+  position: relative;
+  max-width: 850px;
+  width: calc(100% - 40px);
+  margin: 40px auto 100px;
+  padding: 28px;
+  overflow: hidden;
+  border: 1px solid rgba(164, 132, 255, 0.2);
+  border-radius: 22px;
+  background: linear-gradient(
+    135deg,
+    rgba(34, 25, 65, 0.85),
+    rgba(15, 13, 35, 0.95)
+  );
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
+}
+
+.backend-panel::before {
+  content: "";
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  right: -80px;
+  top: -100px;
+  background: rgba(143, 92, 255, 0.16);
+  filter: blur(55px);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.backend-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.backend-panel-header h3 {
+  margin-top: 8px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 23px;
+  color: #fff;
+}
+
+.backend-refresh {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  color: #c6aaff;
+  background: rgba(151, 109, 255, 0.12);
+  border: 1px solid rgba(173, 137, 255, 0.2);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: 0.25s ease;
+}
+
+.backend-refresh:hover {
+  background: rgba(151, 109, 255, 0.25);
+  transform: rotate(35deg);
+}
+
+.backend-refresh:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.backend-status-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #f5f1ff;
+  font-size: 15px;
+}
+
+.backend-status-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #a78bfa;
+}
+
+.backend-status-dot.online {
+  background: #35e6a0;
+  box-shadow: 0 0 12px rgba(53, 230, 160, 0.7);
+}
+
+.backend-status-dot.offline {
+  background: #ff647c;
+  box-shadow: 0 0 12px rgba(255, 100, 124, 0.5);
+}
+
+.backend-status-dot.checking {
+  background: #b69aff;
+  animation: nexoraPulse 1s infinite alternate;
+}
+
+.backend-panel > p {
+  margin-top: 12px;
+  color: #aaa4c2;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.backend-last-checked {
+  display: block;
+  margin-top: 16px;
+  color: #827a9e;
+  font-size: 11px;
+}
+
+.refresh-spin {
+  animation: nexoraSpin 1s linear infinite;
+}
+
+@keyframes nexoraSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nexoraPulse {
+  from {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@media (max-width: 600px) {
+  .backend-panel {
+    width: calc(100% - 32px);
+    margin: 25px auto 65px;
+    padding: 22px;
+    border-radius: 18px;
+  }
+
+  .backend-panel-header h3 {
+    font-size: 20px;
+  }
+}
