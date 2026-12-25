@@ -1,0 +1,15 @@
+.chat-overlay{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(5,5,18,.85)}
+.chat-box{display:flex;flex-direction:column;width:min(520px,100%);height:min(720px,100dvh);background:#121025;color:#fff;border:1px solid #2e2a4d;border-radius:18px;overflow:hidden}
+.chat-box header,.chat-box footer,.chat-box form,.chat-report{display:flex;gap:8px;align-items:center}
+.chat-box header,.chat-box footer,.chat-report{padding:12px;flex-wrap:wrap}
+.chat-box header strong{margin-right:auto}
+.chat-box button{padding:9px 13px;border:0;border-radius:10px;background:#2b2650;color:#fff;cursor:pointer}
+.chat-box form{flex:1 1 100%}
+.chat-box form button,.chat-box footer>button:only-child{background:#8059d9}
+.chat-box footer>button:only-child{flex:1}
+.chat-box input{flex:1;min-width:0;padding:11px;border-radius:10px;border:1px solid #3c3766;background:#0d0c1c;color:#fff;font-size:16px}
+.chat-log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:14px}
+.chat-log p{color:#a8a5c5;text-align:center;margin:4px}
+.mine,.theirs{max-width:80%;padding:10px 13px;border-radius:14px;overflow-wrap:anywhere;background:#25213f;align-self:flex-start}
+.mine{align-self:flex-end;background:#7651d6}
+.chat-notice{color:#ff9baf;margin:0;padding:0 14px}
