@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+import { API_BASE_URL } from "./config";
 import "./chat.css";
 
 export default function ChatRoom({ socket, onClose }) {
   const [status, setStatus] = useState("idle"); // idle | waiting | chatting | ended
-  const [partner, setPartner] = useState("");
+  const [stranger, setStranger] = useState(null);
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [typing, setTyping] = useState(false);
@@ -14,29 +15,46 @@ export default function ChatRoom({ socket, onClose }) {
 
   useEffect(() => {
     if (!socket) return undefined;
+    const reset = () => {
+      setStranger(null);
+      setMessages([]);
+      setTyping(false);
+      setReporting(false);
+    };
+    const waiting = () => {
+      reset();
+      setStatus("waiting");
+    };
+    const failed = ({ message }) => setNotice(message);
     const handlers = {
-      "chat:waiting": () => setStatus("waiting"),
-      "chat:matched": ({ name }) => {
-        setPartner(name);
-        setMessages([]);
+      "match:searching": waiting,
+      "match:waiting": waiting,
+      "match:found": (data) => {
+        reset();
         setNotice("");
+        setStranger(data.stranger);
         setStatus("chatting");
       },
-      "chat:message": (message) => {
+      "match:error": failed,
+      "chat:error": failed,
+      "chat:message": (m) => {
         setTyping(false);
-        setMessages((list) => [...list, message]);
+        setMessages((list) => [...list, { id: m.id, text: m.message }]);
       },
-      "chat:typing": () => {
-        setTyping(true);
+      "chat:message:sent": (m) => {
+        setMessages((list) => [...list, { id: m.id, text: m.message, mine: true }]);
+        setText((current) => (current.trim() === m.message ? "" : current));
+        setNotice("");
+      },
+      "chat:typing": ({ isTyping }) => {
         clearTimeout(typingTimer.current);
+        setTyping(isTyping);
         typingTimer.current = setTimeout(() => setTyping(false), 1500);
       },
       "chat:ended": () => {
         setStatus("ended");
         setTyping(false);
-        setReporting(false);
       },
-      "chat:notice": setNotice,
       disconnect: () => {
         setStatus("ended");
         setNotice("Connection lost. Try again in a moment.");
@@ -44,7 +62,7 @@ export default function ChatRoom({ socket, onClose }) {
     };
     Object.entries(handlers).forEach(([e, f]) => socket.on(e, f));
     return () => {
-      socket.emit("chat:leave");
+      socket.emit("stranger:stop");
       clearTimeout(typingTimer.current);
       Object.entries(handlers).forEach(([e, f]) => socket.off(e, f));
     };
@@ -54,40 +72,60 @@ export default function ChatRoom({ socket, onClose }) {
     endRef.current?.scrollIntoView({ block: "nearest" });
   }, [messages, typing]);
 
-  const find = () => {
+  const search = (event) => {
     if (!socket?.connected) return setNotice("Still connecting. Try again in a moment.");
     setNotice("");
-    setMessages([]);
-    setReporting(false);
-    socket.emit("chat:find");
+    socket.emit(event);
   };
 
   const send = (event) => {
     event.preventDefault();
-    const value = text.trim();
-    if (!value || status !== "chatting") return;
-    socket.emit("chat:message", value, (result) => {
-      if (!result?.ok) return setNotice(result?.message || "Message not sent.");
-      setMessages((list) => [...list, result.message]);
-      setText((current) => (current.trim() === value ? "" : current));
-      setNotice("");
-    });
+    const message = text.trim();
+    if (message) socket.emit("chat:message", { message });
   };
 
   const stop = () => {
-    socket.emit("chat:leave");
+    socket.emit("stranger:stop");
     setStatus("ended");
+  };
+
+  const post = async (path, body) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}${path}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("nexora_token")}`
+        },
+        body: JSON.stringify(body || {})
+      });
+      const data = await response.json();
+      setNotice(data.message);
+      return response.ok && data.success;
+    } catch {
+      setNotice("Request failed. Try again.");
+      return false;
+    }
+  };
+
+  const block = () => post(`/api/users/${stranger.id}/block`);
+
+  const report = async (reason) => {
+    const sent = await post("/api/reports", { reportedUserId: stranger.id, reason });
+    if (!sent) return;
+    setReporting(false);
+    if (await block()) setNotice("Report sent and user blocked.");
   };
 
   return (
     <div className="chat-overlay" role="dialog" aria-label="Stranger chat">
       <div className="chat-box">
         <header>
-          <strong>{status === "chatting" ? partner : "NEXORA chat"}</strong>
-          {status === "chatting" && (
+          <strong>{stranger?.username || "NEXORA chat"}</strong>
+          {stranger && (
             <>
               <button onClick={() => setReporting(!reporting)}>Report</button>
-              <button onClick={() => socket.emit("chat:block")}>Block</button>
+              <button onClick={block}>Block</button>
             </>
           )}
           <button onClick={onClose}>Close</button>
@@ -95,8 +133,8 @@ export default function ChatRoom({ socket, onClose }) {
 
         {reporting && (
           <div className="chat-report">
-            {["Harassment", "Sexual content", "Seems under 18", "Spam or scam"].map((reason) => (
-              <button key={reason} onClick={() => socket.emit("chat:report", reason)}>{reason}</button>
+            {["Harassment", "Spam", "Inappropriate content", "Fake account", "Underage user", "Other"].map((reason) => (
+              <button key={reason} onClick={() => report(reason)}>{reason}</button>
             ))}
           </div>
         )}
@@ -105,9 +143,9 @@ export default function ChatRoom({ socket, onClose }) {
           {status === "idle" && <p>Be kind, and never share passwords or money.</p>}
           {status === "waiting" && <p>Looking for someone to talk to…</p>}
           {messages.map((m) => (
-            <div key={m.id} className={m.from === "me" ? "mine" : "theirs"}>{m.text}</div>
+            <div key={m.id} className={m.mine ? "mine" : "theirs"}>{m.text}</div>
           ))}
-          {typing && <p>{partner} is typing…</p>}
+          {typing && <p>{stranger?.username} is typing…</p>}
           {status === "ended" && <p>This chat has ended.</p>}
           <span ref={endRef} />
         </div>
@@ -120,23 +158,23 @@ export default function ChatRoom({ socket, onClose }) {
               <form onSubmit={send}>
                 <input
                   value={text}
-                  maxLength={500}
+                  maxLength={2000}
                   placeholder="Write a message"
                   aria-label="Message"
                   onChange={(e) => {
                     setText(e.target.value);
-                    socket.emit("chat:typing");
+                    socket.emit("chat:typing", { isTyping: true });
                   }}
                 />
                 <button>Send</button>
               </form>
-              <button onClick={find}>Next</button>
+              <button onClick={() => search("stranger:next")}>Next</button>
               <button onClick={stop}>Stop</button>
             </>
           ) : status === "waiting" ? (
             <button onClick={stop}>Cancel search</button>
           ) : (
-            <button onClick={find}>Find a stranger</button>
+            <button onClick={() => search("stranger:find")}>Find a stranger</button>
           )}
         </footer>
       </div>
