@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { API_BASE_URL } from "./config";
+import { io } from "socket.io-client";
 
 // =====================================
 // FEATURES
@@ -68,6 +69,7 @@ function App() {
   const [backendStatus, setBackendStatus] = useState("checking");
   const [databaseStatus, setDatabaseStatus] = useState("checking");
   const [lastChecked, setLastChecked] = useState("");
+  const [onlineCount, setOnlineCount] = useState(0);
 
   const [authMode, setAuthMode] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -155,6 +157,48 @@ function App() {
 
     loadProfile();
   }, [token]);
+
+  // =====================================
+  // AUTHENTICATED LIVE ONLINE CONNECTION
+  // =====================================
+
+  useEffect(() => {
+    if (!token || !currentUser) {
+      setOnlineCount(0);
+      return undefined;
+    }
+
+    const socket = io(API_BASE_URL, {
+      auth: { token },
+      transports: ["websocket", "polling"],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
+      timeout: 20000
+    });
+
+    const handleOnlineCount = (payload) => {
+      if (payload && payload.success && Number.isFinite(Number(payload.count))) {
+        setOnlineCount(Math.max(0, Number(payload.count)));
+      }
+    };
+
+    socket.on("connect", () => {
+      socket.emit("online:request");
+    });
+
+    socket.on("online:count", handleOnlineCount);
+
+    socket.on("connect_error", (error) => {
+      console.warn("NEXORA live connection:", error.message);
+    });
+
+    return () => {
+      socket.off("online:count", handleOnlineCount);
+      socket.disconnect();
+    };
+  }, [token, currentUser]);
 
   // =====================================
   // FORM HANDLING
@@ -939,7 +983,61 @@ function App() {
           overflow-wrap: anywhere;
         }
 
+        .nex-nav-online {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          flex-shrink: 0;
+          margin: 0 12px;
+          padding: 8px 11px;
+          border: 1px solid rgba(104, 231, 166, .2);
+          border-radius: 999px;
+          background: rgba(34, 197, 94, .07);
+          color: #d9fbe8;
+          white-space: nowrap;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .nex-nav-online-dot {
+          width: 7px;
+          height: 7px;
+          flex: 0 0 7px;
+          border-radius: 50%;
+          background: #63e6a2;
+          box-shadow: 0 0 10px rgba(99, 230, 162, .8);
+          animation: nexOnlinePulse 1.8s ease-in-out infinite;
+        }
+
+        .nex-nav-online-count {
+          color: #ffffff;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .nex-nav-online-label {
+          color: #a9b7ae;
+          font-size: 10px;
+          letter-spacing: .7px;
+        }
+
+        @keyframes nexOnlinePulse {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: .55; transform: scale(.82); }
+        }
+
         @media(max-width: 520px) {
+          .nex-nav-online {
+            gap: 5px;
+            margin: 0 7px 0 auto;
+            padding: 7px 8px;
+            font-size: 11px;
+          }
+
+          .nex-nav-online-label {
+            font-size: 9px;
+          }
+
           .nex-auth-modal {
             padding: 25px 20px;
             border-radius: 20px;
@@ -986,6 +1084,20 @@ function App() {
           <a href="#features">Features</a>
           <a href="#safety">Safety</a>
         </div>
+
+        {currentUser && (
+          <div
+            className="nex-nav-online"
+            title="Currently connected NEXORA members"
+            aria-live="polite"
+          >
+            <span className="nex-nav-online-dot" />
+            <span className="nex-nav-online-count">
+              {onlineCount.toLocaleString()}
+            </span>
+            <span className="nex-nav-online-label">ONLINE</span>
+          </div>
+        )}
 
         {currentUser ? (
           <div className="nex-user-menu">
