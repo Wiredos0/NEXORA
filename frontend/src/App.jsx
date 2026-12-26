@@ -57,6 +57,14 @@ function Auth({ mode, setMode, onDone }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    setSlow(false);
+    if (!busy) return undefined;
+    const timer = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(timer);
+  }, [busy]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -94,6 +102,7 @@ function Auth({ mode, setMode, onDone }) {
         </label>
         <label className="nx-check"><input type="checkbox" checked={show} onChange={() => setShow(!show)} /> Show password</label>
         {register && <label className="nx-check"><input type="checkbox" required /> I am 18 or older and will follow the community rules</label>}
+        {slow && <p role="status">The server is waking up. This can take about a minute.</p>}
         {error && <p className="nx-error" role="alert">{error}</p>}
         <button className="nx-primary" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
       </form>
@@ -204,6 +213,11 @@ export default function App() {
   const [panel, setPanel] = useState(null);
   const [problem, setProblem] = useState("");
   const close = useCallback(() => setPanel(null), []);
+
+  // Wake a sleeping server before the person tries to sign in
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/health`).catch(() => {});
+  }, []);
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
