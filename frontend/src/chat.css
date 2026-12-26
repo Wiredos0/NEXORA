@@ -1,44 +1,48 @@
-.cx{position:fixed;inset:0;z-index:9000;display:flex;justify-content:center;background:#060d0b;color:#e8f3ef;font-family:system-ui,sans-serif}
-.cx-screen{width:min(560px,100%);height:100dvh;display:flex;flex-direction:column;background:#0c1613 radial-gradient(#1d2f29 1.5px,transparent 2px) 0 0/28px 28px;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}
+.cx{--ink:#f6f3ff;--dim:#a9a3cf;--sun:linear-gradient(135deg,#ffb457,#ff5e8a);--sky:linear-gradient(135deg,#5ee7ff,#8b6dff);position:fixed;inset:0;z-index:9000;display:flex;justify-content:center;background:#07061a;color:var(--ink);font-family:system-ui,sans-serif}
+.cx-screen{position:relative;isolation:isolate;overflow:hidden;width:min(560px,100%);height:100dvh;display:flex;flex-direction:column;box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.cx-screen::before{content:"";position:absolute;inset:-30%;z-index:-1;background:radial-gradient(circle at 25% 25%,#5b35c977,transparent 35%),radial-gradient(circle at 80% 45%,#0e8fb055,transparent 32%),radial-gradient(circle at 35% 85%,#c2357a44,transparent 30%);animation:cx-drift 18s ease-in-out infinite alternate}
 .cx button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
-.cx header,.cx form{display:flex;align-items:center;gap:10px;margin:10px;padding:10px 12px;border-radius:24px;background:#14221e;box-shadow:0 8px 24px #0006}
-.cx header{position:relative}
-.cx header div{flex:1;min-width:0}
-.cx header strong{display:block}
-.cx header small{color:#8fa8a0}
-.cx header b{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#27c995}
-.cx .cx-icon{font-size:28px;padding:0 6px}
-.cx-pair{display:flex}
-.cx-pair i{width:36px;height:36px;border-radius:50%;background:#1fa97a}
-.cx-pair i+i{margin-left:-14px;background:#ff5d6c;border:3px solid #14221e}
-.cx header nav{position:absolute;z-index:2;right:8px;top:100%;display:flex;flex-direction:column;padding:6px;border-radius:14px;background:#1b2e28}
-.cx header nav button{padding:10px 18px;text-align:left}
-.cx-log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px 14px}
-.cx-log>p,.cx-ice p,.cx-radar p{text-align:center;color:#8fa8a0;margin:auto 0 8px}
-.cx-msg{display:flex;flex-direction:column;align-items:flex-start;animation:cx-pop .2s ease-out}
+.cx header{position:relative;display:flex;align-items:center;justify-content:space-between;padding:10px 16px}
+.cx .cx-icon{width:40px;height:40px;border-radius:50%;background:#ffffff14;font-size:24px}
+.cx-live{font-size:13px;color:#7dffc4}
+.cx header nav{position:fixed;z-index:3;left:50%;bottom:12px;translate:-50%;width:min(530px,94%);display:flex;flex-direction:column;padding:10px;border-radius:26px;background:#1a1640;box-shadow:0 0 0 100vmax #0009}
+.cx header nav button{padding:14px;border-radius:14px}
+.cx header nav button:hover{background:#ffffff14}
+.cx-stage{display:flex;flex-direction:column;align-items:center;padding-bottom:12px;border-bottom:1px solid #ffffff14}
+.cx-stage strong{font-size:19px}.cx-stage small{color:var(--dim)}
+.cx-orbit{position:relative;width:150px;height:84px}
+.cx-orbit::before{content:"";position:absolute;inset:14px 6px;border:1px dashed #ffffff40;border-radius:50%}
+.cx-planet{position:absolute;top:18px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#120d2b;transition:.5s}
+.cx-planet.you{left:30px;background:var(--sun);font-size:13px}
+.cx-planet.them{right:30px;background:var(--sky);font-size:20px}
+.idle .them,.ended .them{right:-4px;opacity:.45}
+.waiting .them{animation:cx-orbit 2.4s linear infinite}
+.talking .them{animation:cx-beat .7s infinite}
+.cx-log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px}
+.cx-log>p,.cx-ice p{margin:auto 0 8px;text-align:center;color:var(--dim)}
+.cx-msg{display:flex;flex-direction:column;align-items:flex-start;animation:cx-fly .35s cubic-bezier(.2,1.4,.4,1)}
 .cx-msg.mine{align-items:flex-end}
-.cx-bubble{max-width:80%;padding:11px 17px;border-radius:22px 22px 22px 7px;background:#182823;white-space:pre-wrap;overflow-wrap:anywhere;touch-action:pan-y}
-.mine .cx-bubble{border-radius:22px 22px 7px 22px;background:linear-gradient(135deg,#2bc490,#1d9d72);color:#04150f}
-.cx-quote{max-width:70%;margin-bottom:-12px;padding:8px 14px 18px;border-radius:18px;background:#14302599;color:#9bb5ac;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.cx-badge{margin-top:-8px;padding:0 8px;border-radius:12px;background:#22382f;position:relative}
-.cx-actions{display:flex;margin-top:4px;padding:2px 6px;border-radius:20px;background:#22382f}
+.cx-bubble{max-width:82%;padding:12px 18px;border:1.5px solid transparent;border-radius:26px;background:linear-gradient(#141136,#141136) padding-box,var(--sky) border-box;white-space:pre-wrap;overflow-wrap:anywhere;touch-action:pan-y;user-select:none}
+.mine .cx-bubble{background:var(--sun) border-box;color:#2a0b1d;font-weight:500;box-shadow:0 6px 24px #ff5e8a44}
+.cx-quote{max-width:70%;margin-bottom:4px;padding-left:10px;border-left:3px solid #8b6dff;color:var(--dim);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cx-badge{position:relative;margin-top:-9px;padding:0 8px;border-radius:14px;background:#29245c}
+.cx-actions{display:flex;margin-top:6px;padding:3px 8px;border-radius:24px;background:#29245c}
 .cx-actions button{padding:6px 8px}
-.cx-msg small{color:#2bc490;font-weight:700;margin-top:3px}
-.cx-ice{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:8px}
-.cx .cx-ice button{padding:9px 16px;border:1px solid #2bc49066;border-radius:20px;background:#0c1613}
-.cx-radar{margin:auto;text-align:center}
-.cx-radar span{display:block;width:70px;height:70px;margin:0 auto 24px;border-radius:50%;background:#1fa97a;animation:cx-ring 1.4s infinite}
-.cx-typing{display:flex;gap:5px;align-self:flex-start;padding:14px 16px;border-radius:20px;background:#182823}
-.cx-typing i{width:7px;height:7px;border-radius:50%;background:#8fa8a0;animation:cx-jump 1s infinite}
-.cx-typing i:nth-child(2){animation-delay:.15s}.cx-typing i:nth-child(3){animation-delay:.3s}
-.cx-notice{margin:0;text-align:center;color:#ff9baa}
-.cx-replying{display:flex;margin:0 18px;color:#9bb5ac}
+.cx-msg small{margin-top:4px;color:#7dffc4;font-size:12px}
+.cx-ice{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.cx .cx-ice button{padding:11px 18px;border-radius:24px;background:#ffffff12;border:1px solid #ffffff24}
+.cx-notice{margin:0;text-align:center;color:#ff9bb8}
+.cx-replying{display:flex;margin:0 26px;color:var(--dim)}
 .cx-replying span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.cx .cx-next{padding:12px 20px;border-radius:30px;background:#e6f4ee;color:#0c1613;font-weight:700}
-.cx form input{flex:1;min-width:0;padding:13px 16px;border:0;border-radius:24px;background:#0e1a17;color:inherit;font-size:16px}
-.cx .cx-send{width:50px;height:50px;border-radius:50%;background:#1fa97a}
-.cx .cx-send:disabled{opacity:.45}
-@keyframes cx-pop{from{opacity:0;transform:translateY(8px) scale(.96)}}
-@keyframes cx-ring{from{box-shadow:0 0 0 0 #1fa97a99}to{box-shadow:0 0 0 45px #1fa97a00}}
-@keyframes cx-jump{50%{transform:translateY(-5px)}}
-@media(prefers-reduced-motion:reduce){.cx *{animation:none!important}}
+.cx form{display:flex;gap:8px;margin:10px 12px 14px;padding:7px;border-radius:40px;background:#ffffff14;border:1px solid #ffffff1f}
+.cx .cx-next{padding:0 18px;border-radius:30px;background:var(--sky);color:#100b2c;font-weight:800}
+.cx form input{flex:1;min-width:0;padding:13px 8px;border:0;outline:0;background:none;color:inherit;font-size:16px}
+.cx form:focus-within{border-color:#8b6dff}
+.cx .cx-send{width:48px;height:48px;border-radius:50%;background:var(--sun);color:#2a0b1d;font-size:24px;font-weight:800}
+.cx .cx-send:disabled{opacity:.35}
+@keyframes cx-drift{to{transform:translate(6%,-5%) rotate(14deg)}}
+@keyframes cx-fly{from{opacity:0;transform:translateY(20px) scale(.85)}}
+@keyframes cx-beat{50%{transform:scale(1.15)}}
+@keyframes cx-orbit{0%,100%{transform:translate(0,0)}25%{transform:translate(-26px,20px)}50%{transform:translate(-52px,0);z-index:-1}75%{transform:translate(-26px,-18px)}}
+@media(max-height:560px){.cx-orbit{display:none}}
+@media(prefers-reduced-motion:reduce){.cx *,.cx-screen::before{animation:none!important}}
