@@ -182,6 +182,24 @@ function Friends({ onClose }) {
   );
 }
 
+const loadBlocked = () => api("/api/blocks");
+
+function Blocked({ onClose }) {
+  const { data, note, act } = useLoader(loadBlocked);
+  return (
+    <Modal title="Blocked users" onClose={onClose}>
+      <p role="status">{note || (!data && "Loading…")}</p>
+      {data?.users.map((u) => (
+        <div className="nx-row" key={u.id}>
+          <Avatar user={u} /><span>{u.username}</span>
+          <button onClick={() => window.confirm(`Unblock ${u.username}?`) && act(`/api/users/${u.id}/block`, "DELETE")}>Unblock</button>
+        </div>
+      ))}
+      {data && !data.users.length && <p>You haven’t blocked anyone.</p>}
+    </Modal>
+  );
+}
+
 const loadAdmin = async () => {
   const [a, b] = await Promise.all([api("/api/admin/overview"), api("/api/admin/reports")]);
   return { overview: a.overview, reports: b.reports };
@@ -261,6 +279,7 @@ export default function App() {
           <>
             <button onClick={() => setPanel("friends")}>Friends</button>
             <button onClick={() => setPanel("profile")}>Profile</button>
+            <button onClick={() => setPanel("blocked")}>Blocked</button>
             {STAFF.includes(user.role) && <button onClick={() => setPanel("admin")}>Admin</button>}
             <button onClick={logout}>Log out</button>
           </>
@@ -293,6 +312,7 @@ export default function App() {
       {user && panel === "chat" && <ChatRoom socket={socket} onClose={close} />}
       {user && panel === "profile" && <Profile user={user} setUser={setUser} onClose={close} />}
       {user && panel === "friends" && <Friends onClose={close} />}
+      {user && panel === "blocked" && <Blocked onClose={close} />}
       {user && panel === "admin" && <Admin onClose={close} />}
     </div>
   );
