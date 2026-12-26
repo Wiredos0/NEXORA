@@ -18,6 +18,7 @@ export default function ChatRoom({ socket, onClose }) {
   const [selected, setSelected] = useState(null);
   const [replyTo, setReplyTo] = useState(null);
   const [seen, setSeen] = useState(null);
+  const [seconds, setSeconds] = useState(0);
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const touchX = useRef(0);
@@ -88,6 +89,15 @@ export default function ChatRoom({ socket, onClose }) {
 
   const chatting = status === "chatting";
 
+  useEffect(() => {
+    if (!chatting) return undefined;
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [chatting, stranger?.id]);
+
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
   const next = () => {
     if (!socket?.connected) return setNotice("Still connecting. Try again in a moment.");
     setNotice("");
@@ -142,12 +152,8 @@ export default function ChatRoom({ socket, onClose }) {
       <div className="cx-screen">
         <header>
           <button className="cx-icon" onClick={onClose} aria-label="Back">‹</button>
-          <span className="cx-pair"><i /><i /></span>
-          <div>
-            <strong>{chatting ? "Chatting with a stranger" : "NEXORA chat"}</strong>
-            <small><b />{online.toLocaleString()} online</small>
-          </div>
-          {stranger && <button className="cx-icon" onClick={() => setMenu(menu ? "" : "main")} aria-label="More">⋮</button>}
+          <span className="cx-live">{online.toLocaleString()} online</span>
+          {stranger ? <button className="cx-icon" onClick={() => setMenu(menu ? "" : "main")} aria-label="More">⋯</button> : <span />}
           {menu && stranger && (
             <nav>
               {menu === "main" ? (
@@ -164,9 +170,17 @@ export default function ChatRoom({ socket, onClose }) {
           )}
         </header>
 
+        <section className={`cx-stage ${status} ${typing ? "talking" : ""}`}>
+          <div className="cx-orbit">
+            <span className="cx-planet you">You</span>
+            <span className="cx-planet them">{chatting ? stranger?.username?.[0]?.toUpperCase() : "?"}</span>
+          </div>
+          <strong>{chatting ? stranger?.username : status === "waiting" ? "Scanning the sky…" : "Who is out there?"}</strong>
+          <small>{typing ? "is typing…" : chatting ? `In orbit for ${clock}` : status === "ended" ? "They drifted away" : "Tap the button to launch"}</small>
+        </section>
+
         <div className="cx-log" aria-live="polite" onClick={() => { setSelected(null); setMenu(""); }}>
           {status === "idle" && <p>Tap Next to meet someone. Never share passwords or money.</p>}
-          {status === "waiting" && <div className="cx-radar"><span /><p>Looking for someone…</p></div>}
           {chatting && !messages.length && (
             <div className="cx-ice">
               <p>You are connected. Break the ice:</p>
@@ -182,6 +196,7 @@ export default function ChatRoom({ socket, onClose }) {
                   className="cx-bubble"
                   tabIndex={0}
                   onClick={(e) => { e.stopPropagation(); setSelected(m.id); }}
+                  onDoubleClick={() => chatting && react(m, "❤️")}
                   onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
                   onTouchEnd={(e) => { if (e.changedTouches[0].clientX - touchX.current > 60) startReply(m); }}
                 >
@@ -198,8 +213,6 @@ export default function ChatRoom({ socket, onClose }) {
               </div>
             );
           })}
-          {typing && <div className="cx-typing" aria-label="Typing"><i /><i /><i /></div>}
-          {status === "ended" && <p>Chat ended. Tap Next for someone new.</p>}
           <span ref={endRef} />
         </div>
 
@@ -212,17 +225,17 @@ export default function ChatRoom({ socket, onClose }) {
         )}
 
         <form onSubmit={(e) => { e.preventDefault(); sendText(text); }}>
-          <button type="button" className="cx-next" onClick={next}>Next</button>
+          <button type="button" className="cx-next" onClick={next} aria-label="Next stranger">{chatting ? "Skip" : "Launch"}</button>
           <input
             ref={inputRef}
             value={text}
             maxLength={2000}
             disabled={!chatting}
-            placeholder="Type a message"
+            placeholder={chatting ? "Say something…" : "Not connected"}
             aria-label="Message"
             onChange={(e) => { setText(e.target.value); socket.emit("chat:typing", { isTyping: true }); }}
           />
-          <button className="cx-send" disabled={!chatting || !text.trim()} onPointerDown={(e) => e.preventDefault()} aria-label="Send">➤</button>
+          <button className="cx-send" disabled={!chatting || !text.trim()} onPointerDown={(e) => e.preventDefault()} aria-label="Send">↑</button>
         </form>
       </div>
     </div>
