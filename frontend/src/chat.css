@@ -1,48 +1,41 @@
-.cx{--ink:#f6f3ff;--dim:#a9a3cf;--sun:linear-gradient(135deg,#ffb457,#ff5e8a);--sky:linear-gradient(135deg,#5ee7ff,#8b6dff);position:fixed;inset:0;z-index:9000;display:flex;justify-content:center;background:#07061a;color:var(--ink);font-family:system-ui,sans-serif}
-.cx-screen{position:relative;isolation:isolate;overflow:hidden;width:min(560px,100%);height:100dvh;display:flex;flex-direction:column;box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.cx-screen::before{content:"";position:absolute;inset:-30%;z-index:-1;background:radial-gradient(circle at 25% 25%,#5b35c977,transparent 35%),radial-gradient(circle at 80% 45%,#0e8fb055,transparent 32%),radial-gradient(circle at 35% 85%,#c2357a44,transparent 30%);animation:cx-drift 18s ease-in-out infinite alternate}
+.cx{--bg:#0f1117;--card:#1b1e27;--line:#ffffff12;--ink:#f2f3f7;--dim:#969bab;--brand:#6c5ce7;position:fixed;inset:0;z-index:9000;display:flex;justify-content:center;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+@media(prefers-color-scheme:light){.cx{--bg:#fff;--card:#f0f1f5;--line:#00000012;--ink:#15171f;--dim:#6b7080}}
+.cx-screen{width:min(560px,100%);height:100dvh;display:flex;flex-direction:column;box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .cx button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
-.cx header{position:relative;display:flex;align-items:center;justify-content:space-between;padding:10px 16px}
-.cx .cx-icon{width:40px;height:40px;border-radius:50%;background:#ffffff14;font-size:24px}
-.cx-live{font-size:13px;color:#7dffc4}
-.cx header nav{position:fixed;z-index:3;left:50%;bottom:12px;translate:-50%;width:min(530px,94%);display:flex;flex-direction:column;padding:10px;border-radius:26px;background:#1a1640;box-shadow:0 0 0 100vmax #0009}
-.cx header nav button{padding:14px;border-radius:14px}
-.cx header nav button:hover{background:#ffffff14}
-.cx-stage{display:flex;flex-direction:column;align-items:center;padding-bottom:12px;border-bottom:1px solid #ffffff14}
-.cx-stage strong{font-size:19px}.cx-stage small{color:var(--dim)}
-.cx-orbit{position:relative;width:150px;height:84px}
-.cx-orbit::before{content:"";position:absolute;inset:14px 6px;border:1px dashed #ffffff40;border-radius:50%}
-.cx-planet{position:absolute;top:18px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#120d2b;transition:.5s}
-.cx-planet.you{left:30px;background:var(--sun);font-size:13px}
-.cx-planet.them{right:30px;background:var(--sky);font-size:20px}
-.idle .them,.ended .them{right:-4px;opacity:.45}
-.waiting .them{animation:cx-orbit 2.4s linear infinite}
-.talking .them{animation:cx-beat .7s infinite}
-.cx-log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px}
+.cx header{position:relative;display:flex;align-items:center;justify-content:space-between;padding:8px 12px}
+.cx .cx-icon{width:40px;height:40px;border-radius:50%;font-size:26px}
+.cx-live{font-size:13px;color:var(--dim)}
+.cx-live::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#2ecc71}
+.cx header nav{position:absolute;z-index:3;right:12px;top:100%;min-width:220px;display:flex;flex-direction:column;padding:6px;border-radius:16px;background:var(--card);box-shadow:0 12px 40px #0006}
+.cx header nav button{padding:12px 16px;text-align:left;border-radius:10px}
+.cx-stage{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;padding:4px 18px 12px;border-bottom:1px solid var(--line)}
+.cx-stage strong{font-size:17px}
+.cx-stage small{grid-column:2;color:var(--dim)}
+.cx-orbit{grid-row:span 2}
+.cx-planet.you{display:none}
+.cx-planet.them{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#8e7bff,#ff7eb3);color:#fff;font-size:19px;font-weight:700}
+.waiting .them{animation:cx-pulse 1.3s infinite}
+.cx-log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:16px 14px}
 .cx-log>p,.cx-ice p{margin:auto 0 8px;text-align:center;color:var(--dim)}
-.cx-msg{display:flex;flex-direction:column;align-items:flex-start;animation:cx-fly .35s cubic-bezier(.2,1.4,.4,1)}
+.cx-msg{display:flex;flex-direction:column;align-items:flex-start;animation:cx-in .18s ease-out}
 .cx-msg.mine{align-items:flex-end}
-.cx-bubble{max-width:82%;padding:12px 18px;border:1.5px solid transparent;border-radius:26px;background:linear-gradient(#141136,#141136) padding-box,var(--sky) border-box;white-space:pre-wrap;overflow-wrap:anywhere;touch-action:pan-y;user-select:none}
-.mine .cx-bubble{background:var(--sun) border-box;color:#2a0b1d;font-weight:500;box-shadow:0 6px 24px #ff5e8a44}
-.cx-quote{max-width:70%;margin-bottom:4px;padding-left:10px;border-left:3px solid #8b6dff;color:var(--dim);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.cx-badge{position:relative;margin-top:-9px;padding:0 8px;border-radius:14px;background:#29245c}
-.cx-actions{display:flex;margin-top:6px;padding:3px 8px;border-radius:24px;background:#29245c}
-.cx-actions button{padding:6px 8px}
-.cx-msg small{margin-top:4px;color:#7dffc4;font-size:12px}
-.cx-ice{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:10px}
-.cx .cx-ice button{padding:11px 18px;border-radius:24px;background:#ffffff12;border:1px solid #ffffff24}
-.cx-notice{margin:0;text-align:center;color:#ff9bb8}
-.cx-replying{display:flex;margin:0 26px;color:var(--dim)}
+.cx-bubble{max-width:78%;padding:10px 15px;border-radius:20px;background:var(--card);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;touch-action:pan-y;user-select:none}
+.mine .cx-bubble{background:var(--brand);color:#fff}
+.cx-quote{max-width:70%;padding:6px 12px;margin-bottom:3px;border-left:3px solid var(--brand);border-radius:8px;background:var(--card);color:var(--dim);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cx-badge{position:relative;margin-top:-6px;padding:0 7px;border-radius:12px;background:var(--card);border:2px solid var(--bg)}
+.cx-actions{display:flex;margin-top:4px;padding:2px 6px;border-radius:24px;background:var(--card);box-shadow:0 6px 20px #0004}
+.cx-actions button{padding:7px 8px}
+.cx-msg small{margin-top:3px;color:var(--dim);font-size:12px}
+.cx-ice{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.cx .cx-ice button{padding:10px 16px;border-radius:20px;border:1px solid var(--line);background:var(--card)}
+.cx-notice{margin:0;padding:4px;text-align:center;color:#ff6b81}
+.cx-replying{display:flex;padding:8px 18px;border-top:1px solid var(--line);color:var(--dim)}
 .cx-replying span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.cx form{display:flex;gap:8px;margin:10px 12px 14px;padding:7px;border-radius:40px;background:#ffffff14;border:1px solid #ffffff1f}
-.cx .cx-next{padding:0 18px;border-radius:30px;background:var(--sky);color:#100b2c;font-weight:800}
-.cx form input{flex:1;min-width:0;padding:13px 8px;border:0;outline:0;background:none;color:inherit;font-size:16px}
-.cx form:focus-within{border-color:#8b6dff}
-.cx .cx-send{width:48px;height:48px;border-radius:50%;background:var(--sun);color:#2a0b1d;font-size:24px;font-weight:800}
-.cx .cx-send:disabled{opacity:.35}
-@keyframes cx-drift{to{transform:translate(6%,-5%) rotate(14deg)}}
-@keyframes cx-fly{from{opacity:0;transform:translateY(20px) scale(.85)}}
-@keyframes cx-beat{50%{transform:scale(1.15)}}
-@keyframes cx-orbit{0%,100%{transform:translate(0,0)}25%{transform:translate(-26px,20px)}50%{transform:translate(-52px,0);z-index:-1}75%{transform:translate(-26px,-18px)}}
-@media(max-height:560px){.cx-orbit{display:none}}
-@media(prefers-reduced-motion:reduce){.cx *,.cx-screen::before{animation:none!important}}
+.cx form{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.cx .cx-next{padding:11px 16px;border-radius:22px;background:var(--card);font-weight:600}
+.cx form input{flex:1;min-width:0;padding:12px 16px;border:0;border-radius:22px;background:var(--card);color:inherit;font-size:16px}
+.cx .cx-send{width:44px;height:44px;border-radius:50%;background:var(--brand);color:#fff;font-size:22px}
+.cx .cx-send:disabled{opacity:.4}
+@keyframes cx-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes cx-pulse{50%{box-shadow:0 0 0 10px #8e7bff33}}
+@media(prefers-reduced-motion:reduce){.cx *{animation:none!important}}
