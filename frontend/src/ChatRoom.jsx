@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 import { API_BASE_URL } from "./config";
 import "./chat.css";
 
+const REACTIONS = ["❤️", "😂", "😮", "😢", "👍"];
+const REASONS = ["Harassment", "Spam", "Inappropriate content", "Fake account", "Underage user", "Other"];
+const ICEBREAKERS = ["Hi! How is your day going?", "What song are you playing on repeat?", "Tea or coffee?"];
+
 export default function ChatRoom({ socket, onClose }) {
   const [status, setStatus] = useState("idle"); // idle | waiting | chatting | ended
   const [stranger, setStranger] = useState(null);
@@ -9,8 +13,14 @@ export default function ChatRoom({ socket, onClose }) {
   const [text, setText] = useState("");
   const [typing, setTyping] = useState(false);
   const [notice, setNotice] = useState("");
-  const [reporting, setReporting] = useState(false);
+  const [online, setOnline] = useState(0);
+  const [menu, setMenu] = useState(""); // "" | main | report
+  const [selected, setSelected] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
+  const [seen, setSeen] = useState(null);
   const endRef = useRef(null);
+  const inputRef = useRef(null);
+  const touchX = useRef(0);
   const typingTimer = useRef(null);
 
   useEffect(() => {
@@ -19,48 +29,52 @@ export default function ChatRoom({ socket, onClose }) {
       setStranger(null);
       setMessages([]);
       setTyping(false);
-      setReporting(false);
+      setMenu("");
+      setSelected(null);
+      setReplyTo(null);
+      setSeen(null);
     };
-    const waiting = () => {
-      reset();
-      setStatus("waiting");
-    };
+    const waiting = () => { reset(); setStatus("waiting"); };
     const failed = ({ message }) => setNotice(message);
+    const add = (m, mine) =>
+      setMessages((list) => [...list, { id: m.id, text: m.message, replyTo: m.replyTo, mine }]);
     const handlers = {
       "match:searching": waiting,
       "match:waiting": waiting,
-      "match:found": (data) => {
+      "match:found": ({ stranger: found }) => {
         reset();
         setNotice("");
-        setStranger(data.stranger);
+        setStranger(found);
         setStatus("chatting");
+        navigator.vibrate?.(60);
       },
       "match:error": failed,
       "chat:error": failed,
       "chat:message": (m) => {
         setTyping(false);
-        setMessages((list) => [...list, { id: m.id, text: m.message }]);
+        add(m, false);
+        if (!document.hidden) socket.emit("chat:seen", { id: m.id });
       },
       "chat:message:sent": (m) => {
-        setMessages((list) => [...list, { id: m.id, text: m.message, mine: true }]);
+        add(m, true);
         setText((current) => (current.trim() === m.message ? "" : current));
+        setReplyTo(null);
         setNotice("");
       },
+      "chat:seen": ({ id }) => setSeen(id),
+      "chat:react": ({ id, emoji }) =>
+        setMessages((list) => list.map((m) => (m.id === id ? { ...m, theirs: emoji } : m))),
       "chat:typing": ({ isTyping }) => {
         clearTimeout(typingTimer.current);
         setTyping(isTyping);
         typingTimer.current = setTimeout(() => setTyping(false), 1500);
       },
-      "chat:ended": () => {
-        setStatus("ended");
-        setTyping(false);
-      },
-      disconnect: () => {
-        setStatus("ended");
-        setNotice("Connection lost. Try again in a moment.");
-      }
+      "chat:ended": () => { setStatus("ended"); setTyping(false); },
+      "online:count": ({ count }) => setOnline(Number(count) || 0),
+      disconnect: () => { setStatus("ended"); setNotice("Connection lost. Try again in a moment."); }
     };
     Object.entries(handlers).forEach(([e, f]) => socket.on(e, f));
+    socket.emit("online:request");
     return () => {
       socket.emit("stranger:stop");
       clearTimeout(typingTimer.current);
@@ -69,27 +83,37 @@ export default function ChatRoom({ socket, onClose }) {
   }, [socket]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, typing]);
 
-  const search = (event) => {
+  const chatting = status === "chatting";
+
+  const next = () => {
     if (!socket?.connected) return setNotice("Still connecting. Try again in a moment.");
     setNotice("");
-    socket.emit(event);
+    socket.emit("stranger:next");
   };
 
-  const send = (event) => {
-    event.preventDefault();
-    const message = text.trim();
-    if (message) socket.emit("chat:message", { message });
+  const sendText = (value) => {
+    const message = value.trim();
+    if (message && chatting) socket.emit("chat:message", { message, replyTo: replyTo?.id });
   };
 
-  const stop = () => {
-    socket.emit("stranger:stop");
-    setStatus("ended");
+  const startReply = (m) => {
+    setReplyTo(m);
+    setSelected(null);
+    inputRef.current?.focus();
+  };
+
+  const react = (m, emoji) => {
+    const mineNow = m.mineReaction === emoji ? "" : emoji;
+    socket.emit("chat:react", { id: m.id, emoji: mineNow });
+    setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, mineReaction: mineNow } : x)));
+    setSelected(null);
   };
 
   const post = async (path, body) => {
+    setMenu("");
     try {
       const response = await fetch(`${API_BASE_URL}${path}`, {
         method: "POST",
@@ -109,74 +133,97 @@ export default function ChatRoom({ socket, onClose }) {
   };
 
   const block = () => post(`/api/users/${stranger.id}/block`);
-
   const report = async (reason) => {
-    const sent = await post("/api/reports", { reportedUserId: stranger.id, reason });
-    if (!sent) return;
-    setReporting(false);
-    if (await block()) setNotice("Report sent and user blocked.");
+    if (await post("/api/reports", { reportedUserId: stranger.id, reason })) await block();
   };
 
   return (
-    <div className="chat-overlay" role="dialog" aria-label="Stranger chat">
-      <div className="chat-box">
+    <div className="cx" role="dialog" aria-label="Stranger chat">
+      <div className="cx-screen">
         <header>
-          <strong>{stranger?.username || "NEXORA chat"}</strong>
-          {stranger && (
-            <>
-              <button onClick={() => setReporting(!reporting)}>Report</button>
-              <button onClick={block}>Block</button>
-            </>
+          <button className="cx-icon" onClick={onClose} aria-label="Back">‹</button>
+          <span className="cx-pair"><i /><i /></span>
+          <div>
+            <strong>{chatting ? "Chatting with a stranger" : "NEXORA chat"}</strong>
+            <small><b />{online.toLocaleString()} online</small>
+          </div>
+          {stranger && <button className="cx-icon" onClick={() => setMenu(menu ? "" : "main")} aria-label="More">⋮</button>}
+          {menu && stranger && (
+            <nav>
+              {menu === "main" ? (
+                <>
+                  <button onClick={() => post("/api/friends/requests", { userId: stranger.id })}>Add friend</button>
+                  {chatting && <button onClick={() => { socket.emit("stranger:stop"); setMenu(""); }}>End chat</button>}
+                  <button onClick={block}>Block</button>
+                  <button onClick={() => setMenu("report")}>Report</button>
+                </>
+              ) : (
+                REASONS.map((r) => <button key={r} onClick={() => report(r)}>{r}</button>)
+              )}
+            </nav>
           )}
-          <button onClick={onClose}>Close</button>
         </header>
 
-        {reporting && (
-          <div className="chat-report">
-            {["Harassment", "Spam", "Inappropriate content", "Fake account", "Underage user", "Other"].map((reason) => (
-              <button key={reason} onClick={() => report(reason)}>{reason}</button>
-            ))}
-          </div>
-        )}
-
-        <div className="chat-log" aria-live="polite">
-          {status === "idle" && <p>Be kind, and never share passwords or money.</p>}
-          {status === "waiting" && <p>Looking for someone to talk to…</p>}
-          {messages.map((m) => (
-            <div key={m.id} className={m.mine ? "mine" : "theirs"}>{m.text}</div>
-          ))}
-          {typing && <p>{stranger?.username} is typing…</p>}
-          {status === "ended" && <p>This chat has ended.</p>}
+        <div className="cx-log" aria-live="polite" onClick={() => { setSelected(null); setMenu(""); }}>
+          {status === "idle" && <p>Tap Next to meet someone. Never share passwords or money.</p>}
+          {status === "waiting" && <div className="cx-radar"><span /><p>Looking for someone…</p></div>}
+          {chatting && !messages.length && (
+            <div className="cx-ice">
+              <p>You are connected. Break the ice:</p>
+              {ICEBREAKERS.map((line) => <button key={line} onClick={() => sendText(line)}>{line}</button>)}
+            </div>
+          )}
+          {messages.map((m) => {
+            const quoted = m.replyTo && messages.find((x) => x.id === m.replyTo);
+            return (
+              <div key={m.id} className={`cx-msg ${m.mine ? "mine" : ""}`}>
+                {quoted && <div className="cx-quote">{quoted.text}</div>}
+                <div
+                  className="cx-bubble"
+                  tabIndex={0}
+                  onClick={(e) => { e.stopPropagation(); setSelected(m.id); }}
+                  onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+                  onTouchEnd={(e) => { if (e.changedTouches[0].clientX - touchX.current > 60) startReply(m); }}
+                >
+                  {m.text}
+                </div>
+                {(m.theirs || m.mineReaction) && <span className="cx-badge">{m.theirs}{m.mineReaction}</span>}
+                {selected === m.id && chatting && (
+                  <div className="cx-actions" onClick={(e) => e.stopPropagation()}>
+                    {REACTIONS.map((r) => <button key={r} onClick={() => react(m, r)}>{r}</button>)}
+                    <button onClick={() => startReply(m)}>Reply</button>
+                  </div>
+                )}
+                {m.mine && m.id === seen && <small>Seen</small>}
+              </div>
+            );
+          })}
+          {typing && <div className="cx-typing" aria-label="Typing"><i /><i /><i /></div>}
+          {status === "ended" && <p>Chat ended. Tap Next for someone new.</p>}
           <span ref={endRef} />
         </div>
 
-        {notice && <p className="chat-notice">{notice}</p>}
+        {notice && <p className="cx-notice">{notice}</p>}
+        {replyTo && (
+          <div className="cx-replying">
+            <span>Replying to: {replyTo.text}</span>
+            <button onClick={() => setReplyTo(null)} aria-label="Cancel reply">✕</button>
+          </div>
+        )}
 
-        <footer>
-          {status === "chatting" ? (
-            <>
-              <form onSubmit={send}>
-                <input
-                  value={text}
-                  maxLength={2000}
-                  placeholder="Write a message"
-                  aria-label="Message"
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    socket.emit("chat:typing", { isTyping: true });
-                  }}
-                />
-                <button>Send</button>
-              </form>
-              <button onClick={() => search("stranger:next")}>Next</button>
-              <button onClick={stop}>Stop</button>
-            </>
-          ) : status === "waiting" ? (
-            <button onClick={stop}>Cancel search</button>
-          ) : (
-            <button onClick={() => search("stranger:find")}>Find a stranger</button>
-          )}
-        </footer>
+        <form onSubmit={(e) => { e.preventDefault(); sendText(text); }}>
+          <button type="button" className="cx-next" onClick={next}>Next</button>
+          <input
+            ref={inputRef}
+            value={text}
+            maxLength={2000}
+            disabled={!chatting}
+            placeholder="Type a message"
+            aria-label="Message"
+            onChange={(e) => { setText(e.target.value); socket.emit("chat:typing", { isTyping: true }); }}
+          />
+          <button className="cx-send" disabled={!chatting || !text.trim()} onPointerDown={(e) => e.preventDefault()} aria-label="Send">➤</button>
+        </form>
       </div>
     </div>
   );
